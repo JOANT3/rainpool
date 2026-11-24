@@ -128,8 +128,11 @@ class Payout(SQLModel, table=True):
     tier: str
     amount_inr: float
     amount_token: Optional[str] = None  # demo token amount, as a decimal string
-    status: str = "pending"
+    status: str = "pending"  # paid (on-chain) | simulated
     tx_hash: Optional[str] = None
+    chain_event_id: Optional[str] = None  # bytes32 event id used on-chain
+    block_number: Optional[int] = None
+    network: Optional[str] = None
     created_at: datetime = Field(default_factory=utcnow)
 
 

@@ -17,6 +17,7 @@ from sqlmodel import Session, col, select
 from ..db import get_session
 from ..models import Event, Farm, Payout
 from ..services import payouts as payouts_svc
+from ..services.chain import ChainUnavailable
 from ..services.monitor import run_cycle
 
 router = APIRouter(tags=["events"])
@@ -88,6 +89,7 @@ def payout_dict(p: Payout) -> dict[str, Any]:
         "event_id": p.event_id, "policy_id": p.policy_id, "farm_id": p.farm_id, "tier": p.tier,
         "amount_inr": p.amount_inr, "amount_token": p.amount_token, "token": "demo ETH",
         "status": p.status, "simulated": p.status == "simulated", "tx_hash": p.tx_hash,
+        "chain_event_id": p.chain_event_id, "block_number": p.block_number, "network": p.network,
         "created_at": p.created_at.isoformat(),
     }
 
@@ -108,16 +110,21 @@ def post_payout(event_id: str, request: Request, session: Session = Depends(get_
     ev = _event(session, event_id)
     try:
         payout, decision = payouts_svc.execute(
-            session, ev, inr_per_token=request.app.state.settings.inr_per_demo_token)
+            session, ev, inr_per_token=request.app.state.settings.inr_per_demo_token, chain=request.app.state.chain)
+    except ChainUnavailable as exc:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE,
+                            {"message": "The chain could not be reached; nothing was paid. Try again.",
+                             "error": str(exc)})
     except payouts_svc.PayoutRejected as rej:
         raise HTTPException(status.HTTP_409_CONFLICT, {
             "message": "No payout", "event_id": event_id, "payout_status": ev.payout_status,
             "decision": rej.decision.to_dict(),
         })
+    how = "Simulated payout" if payout.status == "simulated" else "On-chain payout"
     return {"event": event_dict(ev), "decision": decision.to_dict(), "payout": payout_dict(payout),
-            "notice": "Simulated payout in demo currency. Demo only. Real deployment requires licensed insurer partners."}
+            "notice": f"{how} in demo currency. Demo only. Real deployment requires licensed insurer partners."}
 
 
 @router.get("/events/{event_id}/verify-integrity")
-def verify_integrity(event_id: str, session: Session = Depends(get_session)) -> dict[str, Any]:
-    return payouts_svc.integrity(session, _event(session, event_id))
+def verify_integrity(event_id: str, request: Request, session: Session = Depends(get_session)) -> dict[str, Any]:
+    return payouts_svc.integrity(session, _event(session, event_id), chain=request.app.state.chain)

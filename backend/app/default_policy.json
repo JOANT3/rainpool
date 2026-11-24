@@ -1,0 +1,35 @@
+{
+  "policy_id": "POL-RP001-2026",
+  "farm_id": "RP001",
+  "coverage_inr": 50000,
+  "flood": {
+    "rain_24h_mm": 100,
+    "water_level_cm": 30,
+    "duration_hours": 3
+  },
+  "drought": {
+    "dry_days": 14,
+    "soil_moisture_pct_below": 20
+  },
+  "tiers": {
+    "moderate": 0.2,
+    "severe": 0.5,
+    "extreme": 0.8
+  },
+  "tier_rules": {
+    "flood": {
+      "moderate": {
+        "rain_24h_mm": 100
+      },
+      "severe": {
+        "rain_24h_mm": 150
+      },
+      "extreme": {
+        "rain_24h_mm": 220
+      }
+    }
+  },
+  "min_confidence": 0.75,
+  "active_from": "2026-06-01",
+  "active_to": "2026-11-30"
+}

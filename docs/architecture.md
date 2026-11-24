@@ -146,3 +146,48 @@ evidence, verification status and tier. No personal data.
 and compares. Changing any reading in the window, the evidence or the tier
 gives `mismatch`. Phase 4 payouts are simulated (`tx_hash` is a labelled
 placeholder), so the on-chain comparison is empty until Phase 5.
+
+## Smart contract (`contracts/contracts/RainPool.sol`)
+
+The contract from spec section 10, unchanged, on Solidity 0.8.24 with
+OpenZeppelin 5 `Ownable` and `ReentrancyGuard`. It does not decide
+eligibility; the off-chain policy rules do. It enforces:
+
+- only the oracle (the backend's key) can submit;
+- one payout per on-chain event id;
+- the policy period, a tier other than None, the coverage cap and the pool balance;
+- no reentrancy: a farmer contract that re-enters on payment is blocked, and a
+  farmer that refuses the payment rolls the whole call back.
+
+On-chain: policy id (keccak of `POL-RP001-2026`), event id
+(keccak of `EVT-0001|<start unix time>`, so a demo reset can never collide with
+an event already paid on the same chain), tier, amount and the SHA-256 event
+hash. The farmer's payout address is the only identity on-chain.
+
+`scripts/deploy.ts` reads `backend/app/default_policy.json` (the same file the
+backend seeds from), converts coverage at the fixed demo rate
+(`INR_PER_DEMO_TOKEN`, default 200,000 INR per demo ETH: INR 50,000 coverage =
+0.25 demo ETH), funds the pool and registers the policy. It writes the address
+and ABI, never a key, to `backend/app/contracts.json` and
+`frontend/src/lib/contracts.json`. On a fresh local node the address is always
+`0x5FbDB2315678afecb367f032d93F642f64180aa3`.
+
+## Chain bridge (`backend/app/services/chain.py`)
+
+With `ORACLE_PRIVATE_KEY` set and `contracts.json` present, `POST
+/events/{id}/payout` runs the policy rules, then calls `submitVerifiedEvent`.
+It dry-runs the call first to get the contract's own refusal reason, then signs,
+sends and waits for the receipt. The event hash and tier are written to the
+database only after the transfer succeeds.
+
+| Outcome | API |
+|---|---|
+| Paid | 201, payout `status: paid` with the real tx hash and block |
+| Rules say no | 409 with the reasons (chain not called) |
+| Contract says no | 409, "the contract refused it (...)"; `already paid`, `outside period`, `coverage exceeded` mark the event rejected |
+| Node unreachable | 503, nothing paid; safe to retry |
+
+Without a key the backend pays in clearly labelled simulated mode, as in
+Phase 4. `GET /health` and `GET /chain` say which mode is on, never the key.
+`/verify-integrity` compares the recomputed hash with the stored one and with
+`eventHash(eventId)` read from the contract.

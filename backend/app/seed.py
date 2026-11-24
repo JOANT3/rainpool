@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import copy
+import json
+from pathlib import Path
 
 from sqlalchemy.engine import Engine
 from sqlmodel import Session
@@ -15,24 +17,9 @@ DEVICE_ID = "RP001-NODE1"
 NEIGHBOUR_IDS = ("RP001-NB1", "RP001-NB2")
 
 # Thresholds are simulated placeholders, not actuarially validated.
-DEFAULT_POLICY = {
-    "policy_id": "POL-RP001-2026",
-    "farm_id": FARM_ID,
-    "coverage_inr": 50000,
-    "flood": {"rain_24h_mm": 100, "water_level_cm": 30, "duration_hours": 3},
-    "drought": {"dry_days": 14, "soil_moisture_pct_below": 20},
-    "tiers": {"moderate": 0.20, "severe": 0.50, "extreme": 0.80},
-    "tier_rules": {
-        "flood": {
-            "moderate": {"rain_24h_mm": 100},
-            "severe": {"rain_24h_mm": 150},
-            "extreme": {"rain_24h_mm": 220},
-        }
-    },
-    "min_confidence": 0.75,
-    "active_from": "2026-06-01",
-    "active_to": "2026-11-30",
-}
+# Single source for the demo policy: contracts/scripts/deploy.ts registers the same terms on-chain.
+POLICY_FILE = Path(__file__).with_name("default_policy.json")
+DEFAULT_POLICY = json.loads(POLICY_FILE.read_text(encoding="utf-8"))
 
 
 def seed(engine: Engine, settings: Settings) -> None:

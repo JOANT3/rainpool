@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import logging
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 log = logging.getLogger("rainpool")
@@ -43,6 +43,9 @@ class Settings:
     lon: float = 79.13
     run_scheduler: bool = True  # background monitor job (off in tests)
     inr_per_demo_token: float = 200_000.0  # fixed demo rate: INR 25,000 -> 0.125 demo ETH
+    rpc_url: str = "http://127.0.0.1:8545"
+    contract_address: str = ""  # empty: use contracts.json from the deploy script
+    oracle_private_key: str = field(default="", repr=False)  # empty: simulated payouts
 
 
 def load_settings() -> Settings:
@@ -58,4 +61,7 @@ def load_settings() -> Settings:
         lon=float(os.environ.get("OPEN_METEO_LON") or Settings.lon),
         run_scheduler=_bool(os.environ.get("RUN_SCHEDULER"), True),
         inr_per_demo_token=float(os.environ.get("INR_PER_DEMO_TOKEN") or Settings.inr_per_demo_token),
+        rpc_url=os.environ.get("RPC_URL") or Settings.rpc_url,
+        contract_address=os.environ.get("CONTRACT_ADDRESS") or "",
+        oracle_private_key=os.environ.get("ORACLE_PRIVATE_KEY") or "",
     )

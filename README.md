@@ -20,7 +20,8 @@ The full build spec is in [CLAUDE.md](CLAUDE.md).
 | 2 | Weather (Open-Meteo + fallback), simulated satellite, risk engine, forecast risk, `forecast_flood` | done |
 | 3 | Verification and anti-fraud: cross-checks, plausibility, IsolationForest, sensor trust; `flood`, `drought`, `sensor_fraud`, `offline` | done |
 | 4 | Policy engine, event hashing, event detail, payout (simulated transfer), integrity check | done |
-| 5 to 9 | Contract, frontend (+ Capacitor app), alerts, firmware, demo | to do |
+| 5 | `RainPool.sol` + Hardhat tests, deploy script, on-chain payouts from the API | done |
+| 6 to 9 | Frontend (+ Capacitor app), alerts, firmware, demo | to do |
 
 ## Run it (no hardware needed)
 
@@ -31,6 +32,28 @@ python -m venv .venv
 .venv/Scripts/python -m pip install -e "backend[dev]"
 cp .env.example .env   # then set DEVICE_SHARED_SECRET
 ```
+
+Optional: pay on a local chain instead of simulating. Needs Node.js.
+
+```bash
+cd contracts && npm install && npx hardhat test
+```
+
+```bash
+cd contracts && npx hardhat node
+```
+
+In a second terminal, deploy (writes the address and ABI to
+`backend/app/contracts.json`):
+
+```bash
+cd contracts && npx hardhat run scripts/deploy.ts --network localhost
+```
+
+Then put the private key of the node's **Account #1** (the oracle; the node
+prints it at start-up, and it is a public Hardhat test key) in `.env` as
+`ORACLE_PRIVATE_KEY`. Never use a real key. Without it, payouts are simulated
+and labelled so. `GET /chain` shows the mode and pool balance.
 
 Start the API (from `backend/`). Use another port with `--port` if 8000 is
 taken, and pass the same URL to the simulator with `--url`.

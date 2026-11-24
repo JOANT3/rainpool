@@ -16,6 +16,7 @@ from .config import Settings, load_settings
 from .db import init_db, make_engine
 from .routers import demo, events, farms, ingest, payouts, risk
 from .seed import seed
+from .services.chain import ChainClient
 from .services.monitor import run_all
 from .services.weather import Fetcher, WeatherService
 
@@ -53,6 +54,7 @@ def create_app(
     app.state.settings = settings
     app.state.engine = engine
     app.state.weather = WeatherService(fetch=weather_fetch)
+    app.state.chain = ChainClient.from_settings(settings)  # None -> simulated payouts
     app.state.clock = time.time  # monitor clock; tests replace it to replay simulated time
     # Demo time compression: 60 = one simulated minute per real second.
     app.state.demo = {"name": "normal", "speed": 60.0}
@@ -65,7 +67,17 @@ def create_app(
 
     @app.get("/health", tags=["meta"])
     def health() -> dict:
-        return {"status": "ok", "demo_mode": settings.demo_mode, "notice": LEGAL_NOTICE}
+        chain = app.state.chain
+        return {"status": "ok", "demo_mode": settings.demo_mode, "notice": LEGAL_NOTICE,
+                "payouts": "onchain" if chain else "simulated"}
+
+    @app.get("/chain", tags=["meta"])
+    def chain_status() -> dict:
+        chain = app.state.chain
+        if chain is None:
+            return {"mode": "simulated",
+                    "detail": "Set ORACLE_PRIVATE_KEY and deploy the contract to pay on-chain."}
+        return chain.status()
 
     app.include_router(ingest.router)
     app.include_router(farms.router)

@@ -1,12 +1,14 @@
 """Payout flow: gather the facts from the database, let the pure policy engine
 decide, then hash the event and record the payout.
 
-Phase 4: the transfer is simulated (no chain call). Phase 5 replaces
-`simulated_tx` with the RainPool contract's `submitVerifiedEvent`.
+With a chain configured (ORACLE_PRIVATE_KEY + deployed contract) the payout
+is the RainPool contract's submitVerifiedEvent. Without one it is a clearly
+labelled simulated transfer.
 """
 from __future__ import annotations
 
 import hashlib
+import logging
 from dataclasses import dataclass
 from decimal import ROUND_DOWN, Decimal
 from typing import Any, Optional
@@ -15,9 +17,11 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, select
 
 from ..models import Device, Event, Payout, Policy, Reading, WeatherSnapshot
+from . import chain as chain_svc
 from . import hashing, policy_engine
 
 PAID_STATUSES = ("paid", "simulated")
+log = logging.getLogger("rainpool.payouts")
 
 
 @dataclass
@@ -102,7 +106,24 @@ class PayoutRejected(Exception):
         self.decision = decision
 
 
-def execute(session: Session, event: Event, *, inr_per_token: float) -> tuple[Payout, policy_engine.Decision]:
+# Contract refusals that can never succeed later for this event.
+FINAL_CONTRACT_REASONS = ("already paid", "outside period", "coverage exceeded", "inactive")
+
+
+def _reject(decision: policy_engine.Decision, reason: str, final: bool) -> PayoutRejected:
+    decision.eligible = False
+    decision.amount_inr = 0.0
+    decision.final = final
+    decision.reasons.insert(0, reason)
+    return PayoutRejected(decision)
+
+
+def execute(session: Session, event: Event, *, inr_per_token: float,
+            chain: Optional[chain_svc.ChainClient] = None) -> tuple[Payout, policy_engine.Decision]:
+    """Policy rules decide; then the contract pays (or, with no chain configured, a simulated transfer).
+
+    Raises PayoutRejected (rules or contract said no) or chain_svc.ChainUnavailable.
+    """
     decision, facts = decide(session, event)
     if not decision.eligible:
         if decision.final and event.payout_status not in PAID_STATUSES:
@@ -111,58 +132,86 @@ def execute(session: Session, event: Event, *, inr_per_token: float) -> tuple[Pa
             session.commit()
         raise PayoutRejected(decision)
 
-    # Freeze what the hash covers, so /verify-integrity can recompute it from the same data.
-    event.tier = decision.tier
+    # Hash exactly what the rules saw. Nothing is written to the event until the transfer succeeds.
     window = facts.window
-    event.hash_inputs = {**window, "weather_snapshot_id": facts.weather.id if facts.weather else None}
-    event.event_hash = hashing.event_hash(event, window, facts.readings, facts.weather)
-    tx = simulated_tx(event.event_id, event.event_hash)
-    payout = Payout(
-        event_id=event.event_id,
-        policy_id=facts.policy_row.policy_id,
-        farm_id=event.farm_id,
-        tier=decision.tier,
-        amount_inr=decision.amount_inr,
-        amount_token=demo_token_amount(decision.amount_inr, inr_per_token),
-        status="simulated",
-        tx_hash=tx,
-    )
+    hash_inputs = {**window, "weather_snapshot_id": facts.weather.id if facts.weather else None}
+    prev_tier = event.tier
+    event.tier = decision.tier
+    ev_hash = hashing.event_hash(event, window, facts.readings, facts.weather)
+    event.tier = prev_tier
+
+    if chain is not None:
+        cid = chain_svc.chain_event_id(event.event_id, event.started_at)
+        try:
+            tx = chain.submit(facts.policy_row.policy_id, cid, decision.tier, ev_hash)
+        except chain_svc.ContractRejected as exc:
+            final = any(r in exc.reason for r in FINAL_CONTRACT_REASONS)
+            if final:
+                event.payout_status = "rejected"
+                session.add(event)
+                session.commit()
+            raise _reject(decision, f"No payout: the contract refused it ({exc.reason}).", final)
+        payout = Payout(
+            event_id=event.event_id, policy_id=facts.policy_row.policy_id, farm_id=event.farm_id,
+            tier=decision.tier, amount_inr=decision.amount_inr,
+            amount_token=chain_svc.wei_to_eth(tx.amount_wei), status="paid", tx_hash=tx.tx_hash,
+            chain_event_id=tx.chain_event_id, block_number=tx.block_number, network=tx.network,
+        )
+    else:
+        payout = Payout(
+            event_id=event.event_id, policy_id=facts.policy_row.policy_id, farm_id=event.farm_id,
+            tier=decision.tier, amount_inr=decision.amount_inr,
+            amount_token=demo_token_amount(decision.amount_inr, inr_per_token),
+            status="simulated", tx_hash=simulated_tx(event.event_id, ev_hash),
+        )
+
+    event.tier = decision.tier
+    event.hash_inputs = hash_inputs
+    event.event_hash = ev_hash
     event.payout_status = "paid"
-    event.tx_hash = tx
+    event.tx_hash = payout.tx_hash
     session.add(payout)
     session.add(event)
     try:
         session.commit()
-    except IntegrityError:  # a concurrent request paid this event first
+    except IntegrityError:  # a concurrent request recorded this event first
         session.rollback()
-        decision.eligible = False
-        decision.reasons.insert(0, f"No payout: event {event.event_id} has already been paid.")
-        raise PayoutRejected(decision)
+        if chain is not None:
+            log.error("event %s paid on-chain (%s) but the payout row already existed", event.event_id, payout.tx_hash)
+        raise _reject(decision, f"No payout: event {event.event_id} has already been paid.", True)
     session.refresh(payout)
     return payout, decision
 
 
-def integrity(session: Session, event: Event) -> dict[str, Any]:
-    """Recompute the hash from the stored rows and compare (spec section 9)."""
+def integrity(session: Session, event: Event, chain: Optional[chain_svc.ChainClient] = None) -> dict[str, Any]:
+    """Recompute the hash from the stored rows and compare with the stored and on-chain hashes (spec 9)."""
+    base = {"event_id": event.event_id, "stored_hash": event.event_hash, "recomputed_hash": None,
+            "onchain_hash": None, "matches_stored": None, "matches_onchain": None}
     if not event.event_hash:
-        return {"event_id": event.event_id, "status": "not_hashed", "stored_hash": None, "recomputed_hash": None,
-                "onchain_hash": None, "matches_stored": None, "matches_onchain": None,
-                "detail": "The event is hashed when it is paid."}
+        return {**base, "status": "not_hashed", "detail": "The event is hashed when it is paid."}
     hi = event.hash_inputs or {}
     readings = readings_between(session, hi.get("device_id"), hi.get("first_seq", 0), hi.get("last_seq"))
     weather = session.get(WeatherSnapshot, hi["weather_snapshot_id"]) if hi.get("weather_snapshot_id") else None
     window = {k: hi.get(k) for k in ("device_id", "first_seq", "last_seq")}
     recomputed = hashing.event_hash(event, window, readings, weather)
     ok = recomputed == event.event_hash
-    return {
-        "event_id": event.event_id,
-        "status": "ok" if ok else "mismatch",
-        "stored_hash": event.event_hash,
-        "recomputed_hash": recomputed,
-        "onchain_hash": None,
-        "matches_stored": ok,
-        "matches_onchain": None,
-        "detail": ("The stored hash matches the data. " if ok else
-                   "The data no longer matches the stored hash: the event or its readings changed. ")
-        + "The payout was simulated, so there is no on-chain record yet (Phase 5).",
-    }
+    out = {**base, "recomputed_hash": recomputed, "matches_stored": ok}
+    notes = ["The stored hash matches the data." if ok else
+             "The data no longer matches the stored hash: the event or its readings changed."]
+
+    payout = session.exec(select(Payout).where(Payout.event_id == event.event_id)).first()
+    if payout is None or payout.status == "simulated" or not payout.chain_event_id:
+        notes.append("This payout was simulated, so there is no on-chain record.")
+    elif chain is None:
+        notes.append("The chain is not configured here, so the on-chain hash was not read.")
+    else:
+        try:
+            onchain = chain.onchain_hash(payout.chain_event_id)
+            out["onchain_hash"] = onchain
+            out["matches_onchain"] = onchain == recomputed
+            notes.append("The on-chain hash matches." if out["matches_onchain"] else
+                         "The on-chain hash does not match the data.")
+        except chain_svc.ChainError as exc:
+            notes.append(f"The chain could not be read ({exc}).")
+    status_ok = ok and out["matches_onchain"] in (True, None)
+    return {**out, "status": "ok" if status_ok else "mismatch", "detail": " ".join(notes)}
