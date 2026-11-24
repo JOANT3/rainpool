@@ -108,3 +108,41 @@ evidence is relative to the policy thresholds (1.0 = at or past the trigger).
 
 Verification never pays anything. In Phase 4 the policy engine checks duration,
 tiers and the season cap with fixed rules, and only for `verified` events.
+
+## Policy engine (`backend/app/services/policy_engine.py`)
+
+Pure functions, no ML and no network. `evaluate(policy, readings_window, event)`
+returns `Decision(eligible, tier, amount_inr, reasons, checks, final)`. Every
+rule is reported, pass or fail, so the UI can always say why.
+
+| Rule | Detail |
+|---|---|
+| `one_payout_per_event` | an event pays at most once (also a unique key on `Payout.event_id`) |
+| `policy_active` | event date inside `active_from` .. `active_to` (inclusive) |
+| `trigger_held` | flood: rain >= `rain_24h_mm` AND water >= `water_level_cm`, continuously for `duration_hours` of simulated time; a gap of more than 10 simulated minutes (node offline) breaks the run. Drought: soil under the threshold and at least `dry_days` without rain |
+| `verified_event` | `verified` and confidence >= `min_confidence`. Anomalies never pay |
+| `tier` | the highest tier in `tier_rules` that held at some reading inside the qualifying run. No rules for the type (drought) -> lowest tier |
+| `season_payout_cap` | `max_payouts_per_season` (default 2) |
+| `coverage_cap` | payouts this season + this one <= coverage |
+
+Amount = coverage x tier share: a severe flood pays 50% of INR 50,000 =
+INR 25,000. `final` marks a rejection that can never change (anomaly, outside
+the period, already paid, a cap); the event is then `rejected`. A rule that may
+still pass later (duration not yet held) leaves the event open.
+
+A verified event that has not been paid turns into `anomaly` if a later
+reading fails a check. Otherwise a fake spike could lift a verified flood to a
+higher tier.
+
+## Event hash and integrity (`backend/app/services/hashing.py`)
+
+At payout the event's reading window (farm node, first and last seq) and
+weather snapshot are frozen in `Event.hash_inputs`. The hash is SHA-256 of the
+canonical JSON (keys sorted, no whitespace, floats rounded to 3 places) of
+event id, farm id, type, window, readings summary, weather summary, risk,
+evidence, verification status and tier. No personal data.
+
+`GET /events/{id}/verify-integrity` rebuilds the payload from the stored rows
+and compares. Changing any reading in the window, the evidence or the tier
+gives `mismatch`. Phase 4 payouts are simulated (`tx_hash` is a labelled
+placeholder), so the on-chain comparison is empty until Phase 5.

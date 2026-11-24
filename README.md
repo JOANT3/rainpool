@@ -19,7 +19,8 @@ The full build spec is in [CLAUDE.md](CLAUDE.md).
 | 1 | Skeleton, backend core, simulator (`normal`) | done |
 | 2 | Weather (Open-Meteo + fallback), simulated satellite, risk engine, forecast risk, `forecast_flood` | done |
 | 3 | Verification and anti-fraud: cross-checks, plausibility, IsolationForest, sensor trust; `flood`, `drought`, `sensor_fraud`, `offline` | done |
-| 4 to 9 | Policy engine, contract, frontend (+ Capacitor app), alerts, firmware, demo | to do |
+| 4 | Policy engine, event hashing, event detail, payout (simulated transfer), integrity check | done |
+| 5 to 9 | Contract, frontend (+ Capacitor app), alerts, firmware, demo | to do |
 
 ## Run it (no hardware needed)
 
@@ -31,7 +32,8 @@ python -m venv .venv
 cp .env.example .env   # then set DEVICE_SHARED_SECRET
 ```
 
-Start the API (from `backend/`):
+Start the API (from `backend/`). Use another port with `--port` if 8000 is
+taken, and pass the same URL to the simulator with `--url`.
 
 ```bash
 cd backend && ../.venv/Scripts/python -m uvicorn app.main:app --port 8000
@@ -54,6 +56,10 @@ curl http://127.0.0.1:8000/farms/RP001/risk
 curl http://127.0.0.1:8000/farms/RP001/forecast-risk
 curl http://127.0.0.1:8000/farms/RP001/verification
 curl http://127.0.0.1:8000/farms/RP001/events
+curl http://127.0.0.1:8000/events/EVT-0001
+curl -X POST http://127.0.0.1:8000/events/EVT-0001/payout
+curl http://127.0.0.1:8000/events/EVT-0001/verify-integrity
+curl http://127.0.0.1:8000/payouts
 ```
 
 The anomaly model trains in memory on first use (about a second). To save it

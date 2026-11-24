@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging
 import threading
 import time
+from datetime import datetime, timezone
 from typing import Any, Optional
 
 from sqlmodel import Session, col, select
@@ -44,6 +45,10 @@ def build_inputs(farm: Farm, reading: Reading, weather: dict[str, Any], sat) -> 
         ndvi_baseline=sat.ndvi_baseline,
         flooded_fraction=sat.flooded_fraction,
     )
+
+
+def _dt(ts: int) -> datetime:
+    return datetime.fromtimestamp(ts, timezone.utc)
 
 
 def demo_speed(settings: Settings, demo: dict[str, Any]) -> float:
@@ -167,16 +172,26 @@ def _run_cycle(session, farm, *, settings, demo, weather_service, model, now_ts)
             ).first()
             if not claims[etype]:
                 if ev and online:
-                    ev.ended_at = utcnow()
+                    ev.ended_at = _dt(now_ts)
+                    ev.last_seq = latest.seq
                     ev.updated_at = utcnow()
                     session.add(ev)
                     events_out.append(ev.event_id)
                 continue
             if ev is None:
-                ev = Event(event_id=_next_event_id(session), farm_id=farm.id, type=etype, started_at=utcnow())
+                ev = Event(event_id=_next_event_id(session), farm_id=farm.id, type=etype, started_at=_dt(now_ts),
+                           first_seq=latest.seq if latest else 0, time_scale=speed)
                 session.add(ev)
                 session.flush()
-            if ev.verification_status not in ("verified", "anomaly"):  # those are final
+            if ev.verification_status == "verified" and ev.payout_status != "paid" and failed:
+                # A verified event is not immune: a later bad reading (e.g. a fake spike that would
+                # lift the tier) turns it into an anomaly until it is paid.
+                ev.verification_status = "anomaly"
+                ev.reasons = ["Sensor Anomaly after verification: " + c.detail for c in checks if c.status == v.FAIL]
+                ev.checks = [c.to_dict() for c in checks]
+                ev.updated_at = utcnow()
+                session.add(ev)
+            elif ev.verification_status not in ("verified", "anomaly"):  # anomaly is final; verified holds
                 evidence = v.event_evidence(
                     etype, policy, online=online,
                     rain_24h_mm=latest.rain_mm_24h if latest else None,

@@ -42,6 +42,7 @@ class Settings:
     lat: float = 10.78
     lon: float = 79.13
     run_scheduler: bool = True  # background monitor job (off in tests)
+    inr_per_demo_token: float = 200_000.0  # fixed demo rate: INR 25,000 -> 0.125 demo ETH
 
 
 def load_settings() -> Settings:
@@ -56,4 +57,5 @@ def load_settings() -> Settings:
         lat=float(os.environ.get("OPEN_METEO_LAT") or Settings.lat),
         lon=float(os.environ.get("OPEN_METEO_LON") or Settings.lon),
         run_scheduler=_bool(os.environ.get("RUN_SCHEDULER"), True),
+        inr_per_demo_token=float(os.environ.get("INR_PER_DEMO_TOKEN") or Settings.inr_per_demo_token),
     )

@@ -112,6 +112,10 @@ class Event(SQLModel, table=True):
     checks: list[dict[str, Any]] = Field(default_factory=list, sa_column=Column(JSON))
     reasons: list[str] = Field(default_factory=list, sa_column=Column(JSON))
     manual_review: bool = False        # set when the sensor was offline (reduced confidence)
+    first_seq: int = 0                 # farm node reading window: first ...
+    last_seq: Optional[int] = None     # ... and last seq (None while open)
+    time_scale: float = 1.0            # demo time compression when the event opened
+    hash_inputs: dict[str, Any] = Field(default_factory=dict, sa_column=Column(JSON))  # what the hash covered
     confidence_reduced: bool = False
     updated_at: datetime = Field(default_factory=utcnow)
 
