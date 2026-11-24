@@ -11,3 +11,4 @@ cache/
 typechain-types/
 .pio/
 *.egg-info/
+backend/app/ml/anomaly_model.pkl

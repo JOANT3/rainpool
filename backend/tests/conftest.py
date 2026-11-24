@@ -15,7 +15,7 @@ SECRET = "test-secret"
 
 @pytest.fixture
 def settings() -> Settings:
-    return Settings(database_url="sqlite://", device_shared_secret=SECRET)
+    return Settings(database_url="sqlite://", device_shared_secret=SECRET, run_scheduler=False)
 
 
 @pytest.fixture

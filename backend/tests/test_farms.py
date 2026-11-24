@@ -10,7 +10,8 @@ def test_seeded_farm_profile(client):
     assert (farm["crop"], farm["stage"], farm["acres"], farm["region"]) == ("rice", "flowering", 2.0, "Tamil Nadu")
     assert farm["policy_id"] == "POL-RP001-2026"
     assert farm["coverage_inr"] == 50000
-    assert [d["id"] for d in farm["devices"]] == ["RP001-NODE1"]
+    assert [d["id"] for d in farm["devices"]] == ["RP001-NB1", "RP001-NB2", "RP001-NODE1"]
+    assert [d["is_neighbour"] for d in farm["devices"]] == [True, True, False]
     assert farm["latest_reading"] is None
 
 

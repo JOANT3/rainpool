@@ -18,7 +18,7 @@ def no_network(lat, lon):
 
 @pytest.fixture
 def demo_client():
-    settings = Settings(database_url="sqlite://", device_shared_secret=SECRET, demo_mode=True)
+    settings = Settings(database_url="sqlite://", device_shared_secret=SECRET, demo_mode=True, run_scheduler=False)
     with TestClient(create_app(settings, make_engine(settings.database_url), weather_fetch=no_network)) as c:
         yield c
 
@@ -99,7 +99,7 @@ def test_demo_scenario_endpoints(demo_client):
 
 
 def test_demo_endpoints_off_outside_demo_mode():
-    settings = Settings(database_url="sqlite://", device_shared_secret=SECRET, demo_mode=False)
+    settings = Settings(database_url="sqlite://", device_shared_secret=SECRET, demo_mode=False, run_scheduler=False)
     with TestClient(create_app(settings, make_engine(settings.database_url), weather_fetch=no_network)) as c:
         assert c.get("/demo/scenario").status_code == 403
         assert c.post("/demo/scenario", json={"name": "normal"}).status_code == 403

@@ -6,6 +6,7 @@ known device (404) -> clock skew > 10 min (422) -> reused/old seq (409).
 from __future__ import annotations
 
 import json
+import logging
 import time
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -14,11 +15,14 @@ from sqlmodel import Session
 
 from ..config import Settings
 from ..db import get_session, get_settings
-from ..models import Device, Reading
+from ..models import Device, Farm, Reading
 from ..schemas import IngestAccepted, ReadingIn
 from ..security import verify
+from ..services.monitor import run_cycle
+from ..services.verification import TRUST_BAD_SIG
 
 router = APIRouter(tags=["ingest"])
+log = logging.getLogger("rainpool.ingest")
 
 
 @router.post("/ingest", status_code=status.HTTP_201_CREATED, response_model=IngestAccepted)
@@ -47,6 +51,7 @@ async def ingest(
     if not verify(raw, settings.device_shared_secret):
         if device is not None:
             device.bad_sig_count += 1
+            device.trust = round(max(0.0, device.trust + TRUST_BAD_SIG), 3)
             session.add(device)
             session.commit()
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "bad signature")
@@ -75,4 +80,11 @@ async def ingest(
     session.add(device)
     session.commit()
     session.refresh(row)
+    if not device.is_neighbour:
+        try:  # verification must never cost us the reading
+            run_cycle(session, session.get(Farm, device.farm_id), settings=settings,
+                      demo=request.app.state.demo, weather_service=request.app.state.weather,
+                      now_ts=int(request.app.state.clock()))
+        except Exception:
+            log.exception("monitor cycle after ingest failed")
     return IngestAccepted(reading_id=row.id, device_id=row.device_id, seq=row.seq)

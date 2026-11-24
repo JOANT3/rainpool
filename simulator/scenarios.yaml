@@ -1,16 +1,20 @@
 # Demo scenarios (spec section 11). All values are simulated.
 #
-# Sensor keys drive simulator/simulate.py (the fake ESP32 node).
+# Sensor keys drive simulator/simulate.py (the fake ESP32 node and its
+# neighbour nodes). One sample = one simulated minute.
+#   rain.chance_per_sample / tips_min / tips_max   tipping bucket, 0.2 mm per tip
+#   rain.stop_after_24h_mm                          stop raining once the 24 h total reaches this
+#   rain.initial_24h_mm                             rain in the 24 h window when the scenario starts
+#   soil_moisture_pct / water_level_cm: [lo, hi]    values move toward this range gradually
+#   soil_drift_per_sample / level_drift_per_sample  steady change per sample
+#   spike: {after_samples, rain_mm}                 one fake reading, farm node only
+#   offline: true                                   the farm node stops sending (neighbours go on)
 # The `weather` block is read by the backend in DEMO_MODE in place of the live
 # Open-Meteo call, so the demo is repeatable. Day 1 = today.
-# Later phases add flood, drought, sensor_fraud and offline.
 
 normal:
   description: Light rain, soil 45 to 60%, water level 5 to 9 cm
-  rain:
-    chance_per_sample: 0.03   # chance that the bucket tips in a sample interval
-    tips_max: 3               # 0.2 mm per tip
-    initial_24h_mm: 4.0       # rain already in the 24 h window at start
+  rain: {chance_per_sample: 0.03, tips_max: 3, initial_24h_mm: 4.0}
   soil_moisture_pct: [45, 60]
   water_level_cm: [5, 9]
   temp_c: {mean: 29.0, swing: 3.0}
@@ -23,10 +27,7 @@ normal:
 
 forecast_flood:
   description: Sensors normal, but heavy rain is forecast for day 4 (risk about 23% -> 82%)
-  rain:
-    chance_per_sample: 0.03
-    tips_max: 3
-    initial_24h_mm: 4.0
+  rain: {chance_per_sample: 0.03, tips_max: 3, initial_24h_mm: 4.0}
   # Still the normal range, at its wetter end, as after the season's early rains.
   soil_moisture_pct: [55, 60]
   water_level_cm: [7, 9]
@@ -37,3 +38,60 @@ forecast_flood:
     days_since_rain_gt2mm: 1
     daily_rain_mm: [15, 25, 50, 135, 45, 10, 5]
     daily_temp_max_c: [31, 30, 29, 27, 28, 29, 30]
+
+flood:
+  description: Rain ramps to 150+ mm in 24 h and water rises to 35+ cm for 3+ hours
+  rain: {chance_per_sample: 0.9, tips_min: 2, tips_max: 10, stop_after_24h_mm: 170, initial_24h_mm: 4.0}
+  soil_moisture_pct: [45, 98]
+  water_level_cm: [5, 38]
+  temp_c: {mean: 26.0, swing: 1.5}
+  humidity_pct: [88, 99]
+  weather:
+    observed_rain_24h_mm: 150.0
+    days_since_rain_gt2mm: 0
+    daily_rain_mm: [120, 60, 20, 5, 0, 0, 2]
+    daily_temp_max_c: [27, 28, 29, 30, 31, 31, 31]
+
+drought:
+  description: 14+ dry days, soil falls under 20%, temperature rises
+  rain: {chance_per_sample: 0.0, initial_24h_mm: 0.0}
+  soil_moisture_pct: [8, 60]
+  soil_drift_per_sample: -0.5
+  water_level_cm: [0, 9]
+  level_drift_per_sample: -0.1
+  temp_c: {mean: 37.0, swing: 3.5}
+  humidity_pct: [25, 45]
+  weather:
+    observed_rain_24h_mm: 0.0
+    days_since_rain_gt2mm: 16
+    daily_rain_mm: [0, 0, 0, 0, 0, 0, 0]
+    daily_temp_max_c: [39, 40, 40, 41, 40, 39, 40]
+
+sensor_fraud:
+  description: One fake 500 mm reading in 10 min while neighbours and weather stay calm
+  rain: {chance_per_sample: 0.03, tips_max: 3, initial_24h_mm: 4.0}
+  soil_moisture_pct: [45, 60]
+  water_level_cm: [5, 9]
+  temp_c: {mean: 29.0, swing: 3.0}
+  humidity_pct: [65, 85]
+  spike: {after_samples: 3, rain_mm: 500.0}
+  weather:
+    observed_rain_24h_mm: 3.0
+    days_since_rain_gt2mm: 1
+    daily_rain_mm: [2, 0, 4, 1, 0, 3, 2]
+    daily_temp_max_c: [31, 32, 31, 30, 31, 32, 31]
+
+offline:
+  description: The farm node sends nothing for 30 min; neighbours keep reporting
+  rain: {chance_per_sample: 0.03, tips_max: 3, initial_24h_mm: 4.0}
+  soil_moisture_pct: [45, 60]
+  water_level_cm: [5, 9]
+  temp_c: {mean: 29.0, swing: 3.0}
+  humidity_pct: [65, 85]
+  offline: true
+  offline_samples: 30
+  weather:
+    observed_rain_24h_mm: 3.0
+    days_since_rain_gt2mm: 1
+    daily_rain_mm: [2, 0, 4, 1, 0, 3, 2]
+    daily_temp_max_c: [31, 32, 31, 30, 31, 32, 31]

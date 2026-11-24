@@ -12,6 +12,7 @@ from sqlmodel import Session, col, select
 from ..db import get_session
 from ..models import Device, Farm, Reading, RiskScore
 from ..services import risk_engine, satellite_sim
+from ..services.monitor import build_inputs
 
 router = APIRouter(prefix="/farms", tags=["risk"])
 
@@ -54,24 +55,8 @@ def _context(request: Request, session: Session, farm: Farm):
 
 def compute_risk(request: Request, session: Session, farm: Farm) -> dict[str, Any]:
     reading, weather = _context(request, session, farm)
-    daily = weather["daily"]
     sat = satellite_sim.snapshot(farm.id, farm.crop, reading)
-    inp = risk_engine.RiskInputs(
-        rain_24h_mm=reading.rain_mm_24h,
-        water_level_cm=reading.water_level_cm,
-        soil_moisture_pct=reading.soil_moisture_pct,
-        temp_c=reading.temp_c,
-        forecast_rain_72h_mm=sum(d["rain_mm"] for d in daily[:3]),
-        forecast_rain_7d_mm=sum(d["rain_mm"] for d in daily[:7]),
-        # A wet sensor reading overrides the weather history.
-        days_since_rain=0 if reading.rain_mm_24h > risk_engine.RAIN_DAY_MM else weather["days_since_rain_gt2mm"],
-        crop=farm.crop,
-        stage=farm.stage,
-        observed_weather_rain_24h_mm=weather["observed_rain_24h_mm"],
-        ndvi=sat.ndvi,
-        ndvi_baseline=sat.ndvi_baseline,
-        flooded_fraction=sat.flooded_fraction,
-    )
+    inp = build_inputs(farm, reading, weather, sat)
     result = risk_engine.assess(inp)
 
     # Store one score (and satellite view) per new reading, not per request.

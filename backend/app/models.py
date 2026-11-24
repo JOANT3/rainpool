@@ -37,6 +37,8 @@ class Device(SQLModel, table=True):
     last_seen_ts: Optional[int] = None
     trust: float = 0.8
     bad_sig_count: int = 0
+    last_checked_seq: int = 0          # last reading folded into the trust score
+    offline_since: Optional[int] = None  # unix ts when the node was first seen offline
 
 
 class Reading(SQLModel, table=True):
@@ -107,6 +109,11 @@ class Event(SQLModel, table=True):
     payout_status: str = "none"  # none | pending | paid | rejected
     event_hash: Optional[str] = None
     tx_hash: Optional[str] = None
+    checks: list[dict[str, Any]] = Field(default_factory=list, sa_column=Column(JSON))
+    reasons: list[str] = Field(default_factory=list, sa_column=Column(JSON))
+    manual_review: bool = False        # set when the sensor was offline (reduced confidence)
+    confidence_reduced: bool = False
+    updated_at: datetime = Field(default_factory=utcnow)
 
 
 class Payout(SQLModel, table=True):

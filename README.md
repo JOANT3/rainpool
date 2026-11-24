@@ -18,7 +18,8 @@ The full build spec is in [CLAUDE.md](CLAUDE.md).
 |---|---|---|
 | 1 | Skeleton, backend core, simulator (`normal`) | done |
 | 2 | Weather (Open-Meteo + fallback), simulated satellite, risk engine, forecast risk, `forecast_flood` | done |
-| 3 to 9 | Verification, policy, contract, frontend (+ Capacitor app), alerts, firmware, demo | to do |
+| 3 | Verification and anti-fraud: cross-checks, plausibility, IsolationForest, sensor trust; `flood`, `drought`, `sensor_fraud`, `offline` | done |
+| 4 to 9 | Policy engine, contract, frontend (+ Capacitor app), alerts, firmware, demo | to do |
 
 ## Run it (no hardware needed)
 
@@ -51,7 +52,19 @@ curl http://127.0.0.1:8000/farms/RP001
 curl "http://127.0.0.1:8000/farms/RP001/readings?hours=24"
 curl http://127.0.0.1:8000/farms/RP001/risk
 curl http://127.0.0.1:8000/farms/RP001/forecast-risk
+curl http://127.0.0.1:8000/farms/RP001/verification
+curl http://127.0.0.1:8000/farms/RP001/events
 ```
+
+The anomaly model trains in memory on first use (about a second). To save it
+to a file instead: `cd backend && ../.venv/Scripts/python -m app.ml.train_anomaly`.
+
+Scenarios: `normal`, `forecast_flood`, `flood`, `drought`, `sensor_fraud`,
+`offline`. The simulator sends the farm node plus two neighbour nodes, paced by
+the backend's demo speed (default 60: one simulated minute per second).
+
+If you ran an earlier phase, delete `backend/rainpool.db` once: new columns
+were added and there are no migrations yet.
 
 Tests (from `backend/`):
 

@@ -41,6 +41,7 @@ class Settings:
     max_clock_skew_s: int = 600  # section 4.1: more than 10 minutes off -> 422
     lat: float = 10.78
     lon: float = 79.13
+    run_scheduler: bool = True  # background monitor job (off in tests)
 
 
 def load_settings() -> Settings:
@@ -54,4 +55,5 @@ def load_settings() -> Settings:
         demo_mode=_bool(os.environ.get("DEMO_MODE"), True),
         lat=float(os.environ.get("OPEN_METEO_LAT") or Settings.lat),
         lon=float(os.environ.get("OPEN_METEO_LON") or Settings.lon),
+        run_scheduler=_bool(os.environ.get("RUN_SCHEDULER"), True),
     )

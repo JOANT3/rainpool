@@ -11,6 +11,8 @@ from .models import Device, Farm, Policy
 
 FARM_ID = "RP001"
 DEVICE_ID = "RP001-NODE1"
+# Simulated nodes on neighbouring fields, used only to cross-check rain (spec 7.1).
+NEIGHBOUR_IDS = ("RP001-NB1", "RP001-NB2")
 
 # Thresholds are simulated placeholders, not actuarially validated.
 DEFAULT_POLICY = {
@@ -51,6 +53,9 @@ def seed(engine: Engine, settings: Settings) -> None:
             s.flush()
         if s.get(Device, DEVICE_ID) is None:
             s.add(Device(id=DEVICE_ID, farm_id=FARM_ID))
+        for nb in NEIGHBOUR_IDS:
+            if s.get(Device, nb) is None:
+                s.add(Device(id=nb, farm_id=FARM_ID, is_neighbour=True))
         if s.get(Policy, DEFAULT_POLICY["policy_id"]) is None:
             s.add(
                 Policy(
