@@ -1,6 +1,9 @@
-# Sensor node scenarios (section 11). All values are simulated.
-# Phase 1 adds `normal`; later phases add forecast_flood, flood, drought,
-# sensor_fraud and offline.
+# Demo scenarios (spec section 11). All values are simulated.
+#
+# Sensor keys drive simulator/simulate.py (the fake ESP32 node).
+# The `weather` block is read by the backend in DEMO_MODE in place of the live
+# Open-Meteo call, so the demo is repeatable. Day 1 = today.
+# Later phases add flood, drought, sensor_fraud and offline.
 
 normal:
   description: Light rain, soil 45 to 60%, water level 5 to 9 cm
@@ -12,3 +15,25 @@ normal:
   water_level_cm: [5, 9]
   temp_c: {mean: 29.0, swing: 3.0}
   humidity_pct: [65, 85]
+  weather:
+    observed_rain_24h_mm: 3.0
+    days_since_rain_gt2mm: 1
+    daily_rain_mm: [2, 0, 4, 1, 0, 3, 2]
+    daily_temp_max_c: [31, 32, 31, 30, 31, 32, 31]
+
+forecast_flood:
+  description: Sensors normal, but heavy rain is forecast for day 4 (risk about 23% -> 82%)
+  rain:
+    chance_per_sample: 0.03
+    tips_max: 3
+    initial_24h_mm: 4.0
+  # Still the normal range, at its wetter end, as after the season's early rains.
+  soil_moisture_pct: [55, 60]
+  water_level_cm: [7, 9]
+  temp_c: {mean: 28.0, swing: 2.5}
+  humidity_pct: [75, 90]
+  weather:
+    observed_rain_24h_mm: 4.0
+    days_since_rain_gt2mm: 1
+    daily_rain_mm: [15, 25, 50, 135, 45, 10, 5]
+    daily_temp_max_c: [31, 30, 29, 27, 28, 29, 30]

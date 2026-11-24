@@ -1,0 +1,6 @@
+{
+  "_note": "Bundled fallback used when Open-Meteo cannot be reached and no newer cached response exists. Values are illustrative for a Tamil Nadu delta farm; dates are re-anchored to today when used.",
+  "past_daily_rain_mm": [0.0, 1.2, 0.0, 4.5, 0.0, 0.0, 2.1, 0.0, 0.0, 0.0, 6.3, 0.4, 0.0, 0.0, 0.0, 3.2, 0.0, 0.0, 1.1, 0.0, 2.6],
+  "daily_rain_mm": [1.5, 0.0, 3.0, 0.8, 0.0, 2.2, 1.0],
+  "daily_temp_max_c": [31.0, 31.5, 30.8, 30.5, 31.2, 31.8, 31.0]
+}

@@ -1,0 +1,12 @@
+# Crop sensitivity factors by growth stage (spec section 6).
+# Heuristic placeholders, not agronomically or actuarially validated.
+# A factor > 1 means the stage is more sensitive; risk is multiplied by it.
+rice:
+  flooding_sensitivity: {seedling: 0.9, tillering: 1.0, flowering: 1.2, grain_fill: 1.1}
+  drought_sensitivity:  {seedling: 1.0, tillering: 1.0, flowering: 1.2, grain_fill: 1.1}
+groundnut:
+  flooding_sensitivity: {sowing: 1.1, pegging: 1.2, pod_fill: 1.0}
+  drought_sensitivity:  {sowing: 0.9, pegging: 1.1, pod_fill: 1.2}
+cotton:
+  flooding_sensitivity: {vegetative: 0.9, flowering: 1.1, boll: 1.0}
+  drought_sensitivity:  {vegetative: 1.0, flowering: 1.2, boll: 1.1}

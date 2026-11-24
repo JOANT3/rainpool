@@ -17,7 +17,8 @@ The full build spec is in [CLAUDE.md](CLAUDE.md).
 | Phase | What | State |
 |---|---|---|
 | 1 | Skeleton, backend core, simulator (`normal`) | done |
-| 2 to 9 | Risk engine, verification, policy, contract, frontend (+ Capacitor app), alerts, firmware, demo | to do |
+| 2 | Weather (Open-Meteo + fallback), simulated satellite, risk engine, forecast risk, `forecast_flood` | done |
+| 3 to 9 | Verification, policy, contract, frontend (+ Capacitor app), alerts, firmware, demo | to do |
 
 ## Run it (no hardware needed)
 
@@ -35,7 +36,9 @@ Start the API (from `backend/`):
 cd backend && ../.venv/Scripts/python -m uvicorn app.main:app --port 8000
 ```
 
-Send signed readings from the simulated node (from the repo root):
+Send signed readings from the simulated node (from the repo root). With no
+`--scenario` it follows the backend's demo scenario; switch it with
+`curl -X POST localhost:8000/demo/scenario -H "content-type: application/json" -d '{"name":"forecast_flood"}'`.
 
 ```bash
 .venv/Scripts/python simulator/simulate.py --scenario normal --count 10 --interval 1
@@ -46,6 +49,8 @@ Look at the data:
 ```bash
 curl http://127.0.0.1:8000/farms/RP001
 curl "http://127.0.0.1:8000/farms/RP001/readings?hours=24"
+curl http://127.0.0.1:8000/farms/RP001/risk
+curl http://127.0.0.1:8000/farms/RP001/forecast-risk
 ```
 
 Tests (from `backend/`):

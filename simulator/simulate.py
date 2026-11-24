@@ -5,6 +5,7 @@ the whole system runs with no hardware. It does not import the backend: the
 signing code here is the same contract the firmware implements.
 
     python simulator/simulate.py --scenario normal --count 10 --interval 1
+    python simulator/simulate.py              # follow the backend's demo scenario
     python simulator/simulate.py --dry-run --count 2
 """
 from __future__ import annotations
@@ -157,11 +158,27 @@ def _post(url: str, body: dict[str, Any]):
     return requests.post(f"{url}/ingest", json=body, timeout=10)
 
 
+def _backend_scenario(url: str, set_to: str | None = None) -> str | None:
+    """Read (or set) the backend's active demo scenario. None if unavailable (e.g. not DEMO_MODE)."""
+    import requests
+
+    try:
+        if set_to:
+            resp = requests.post(f"{url}/demo/scenario", json={"name": set_to}, timeout=5)
+        else:
+            resp = requests.get(f"{url}/demo/scenario", timeout=5)
+        return resp.json().get("name") if resp.ok else None
+    except requests.RequestException:
+        return None
+
+
 def run(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description="RainPool sensor node simulator")
     p.add_argument("--url", default="http://127.0.0.1:8000")
     p.add_argument("--device", default="RP001-NODE1")
-    p.add_argument("--scenario", default="normal")
+    p.add_argument("--scenario", default=None,
+                   help="set this scenario on the backend too (default: follow the backend, else normal)")
+    p.add_argument("--no-follow", action="store_true", help="do not follow the backend's demo scenario")
     p.add_argument("--count", type=int, default=0, help="readings to send (0 = forever)")
     p.add_argument("--interval", type=float, default=2.0, help="real seconds between readings")
     p.add_argument("--sample-interval", type=float, default=60.0, help="simulated seconds per reading")
@@ -171,9 +188,16 @@ def run(argv: list[str] | None = None) -> int:
     args = p.parse_args(argv)
 
     scenarios = load_scenarios()
-    if args.scenario not in scenarios:
+    if args.scenario is not None and args.scenario not in scenarios:
         p.error(f"unknown scenario {args.scenario!r}; choose from {', '.join(scenarios)}")
-    scenario = scenarios[args.scenario]
+    follow = not (args.dry_run or args.no_follow)
+    name = args.scenario or "normal"
+    if not args.dry_run:
+        backend = _backend_scenario(args.url, set_to=args.scenario)
+        if backend in scenarios and follow:
+            name = backend
+    print(f"scenario: {name}" + (" (following the backend)" if follow else ""), file=sys.stderr)
+    scenario = scenarios[name]
     secret = _secret_from_env()
     rng = random.Random(args.seed)
     start_hour = time.localtime().tm_hour + time.localtime().tm_min / 60
@@ -182,6 +206,11 @@ def run(argv: list[str] | None = None) -> int:
     sent = 0
     resynced = False
     while args.count == 0 or sent < args.count:
+        if follow and sent:
+            backend = _backend_scenario(args.url)
+            if backend in scenarios and backend != name:
+                name, scenario = backend, scenarios[backend]
+                print(f"scenario switched to {name}")
         body = sign_payload(step(state, scenario, args.sample_interval, rng, int(time.time())), secret)
         if args.dry_run:
             print(json.dumps(body))
