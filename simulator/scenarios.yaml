@@ -1,0 +1,14 @@
+# Sensor node scenarios (section 11). All values are simulated.
+# Phase 1 adds `normal`; later phases add forecast_flood, flood, drought,
+# sensor_fraud and offline.
+
+normal:
+  description: Light rain, soil 45 to 60%, water level 5 to 9 cm
+  rain:
+    chance_per_sample: 0.03   # chance that the bucket tips in a sample interval
+    tips_max: 3               # 0.2 mm per tip
+    initial_24h_mm: 4.0       # rain already in the 24 h window at start
+  soil_moisture_pct: [45, 60]
+  water_level_cm: [5, 9]
+  temp_c: {mean: 29.0, swing: 3.0}
+  humidity_pct: [65, 85]

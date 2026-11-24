@@ -1,0 +1,75 @@
+# RainPool
+
+Predict the risk. Protect the crop. Pay automatically. Recover faster.
+
+A climate safety net for smallholder farmers: sensor data, weather and
+(simulated) satellite data feed a risk engine, objective policy rules decide
+payouts, and a smart contract pays verified events.
+
+> **Demo only. Real deployment requires licensed insurer partners.**
+> The AI predicts and explains; fixed policy rules decide the payout.
+> Thresholds are simulated placeholders, not actuarially validated.
+
+The full build spec is in [CLAUDE.md](CLAUDE.md).
+
+## Status
+
+| Phase | What | State |
+|---|---|---|
+| 1 | Skeleton, backend core, simulator (`normal`) | done |
+| 2 to 9 | Risk engine, verification, policy, contract, frontend (+ Capacitor app), alerts, firmware, demo | to do |
+
+## Run it (no hardware needed)
+
+Windows (Git Bash) paths shown; on macOS/Linux use `.venv/bin/python`.
+
+```bash
+python -m venv .venv
+.venv/Scripts/python -m pip install -e "backend[dev]"
+cp .env.example .env   # then set DEVICE_SHARED_SECRET
+```
+
+Start the API (from `backend/`):
+
+```bash
+cd backend && ../.venv/Scripts/python -m uvicorn app.main:app --port 8000
+```
+
+Send signed readings from the simulated node (from the repo root):
+
+```bash
+.venv/Scripts/python simulator/simulate.py --scenario normal --count 10 --interval 1
+```
+
+Look at the data:
+
+```bash
+curl http://127.0.0.1:8000/farms/RP001
+curl "http://127.0.0.1:8000/farms/RP001/readings?hours=24"
+```
+
+Tests (from `backend/`):
+
+```bash
+cd backend && ../.venv/Scripts/python -m pytest
+```
+
+## Ingest contract
+
+`POST /ingest` takes the JSON in spec section 4.1. `sig` is the hex
+HMAC-SHA256 of the body with `sig` removed, keys sorted and no whitespace,
+using `DEVICE_SHARED_SECRET`. Responses:
+
+| Code | Meaning |
+|---|---|
+| 201 | Accepted |
+| 400 | Body is not a JSON object |
+| 401 | Bad or missing signature (counted against the device) |
+| 404 | Unknown device |
+| 409 | `seq` reused or older than the last accepted one; the reply includes `last_seq` so a node can resync |
+| 422 | Schema error, or timestamp more than 10 minutes from server time |
+
+The signature check runs before the replay and timestamp checks, so an
+unsigned caller learns nothing. Floats are signed as Python's `json.dumps`
+writes them (for example `12.6`), so the firmware must send values rounded the
+same way. A test vector is in `backend/tests/test_security.py`.

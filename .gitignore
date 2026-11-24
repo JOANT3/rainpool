@@ -1,0 +1,13 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.db
+node_modules/
+dist/
+artifacts/
+cache/
+typechain-types/
+.pio/
+*.egg-info/
