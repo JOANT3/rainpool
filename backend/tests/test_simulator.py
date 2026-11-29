@@ -51,3 +51,17 @@ def test_simulated_readings_are_accepted_by_ingest(client):
         body = simulate.sign_payload(simulate.step(state, scenario, 60, rng, int(time.time())), SECRET)
         assert client.post("/ingest", json=body).status_code == 201
     assert client.get("/farms/RP001/readings").json()["count"] == 5
+
+
+def test_cli_posts_neighbours_before_the_farm_node(monkeypatch):
+    """The farm node's reading triggers the cross-check, so neighbours must be fresh."""
+    posted = []
+
+    class Resp:
+        status_code = 201
+        text = ""
+
+    monkeypatch.setattr(simulate, "_post", lambda url, body: posted.append(body["device_id"]) or Resp())
+    monkeypatch.setattr(simulate, "_backend_scenario", lambda url, set_to=None: {"name": "normal", "speed": 60})
+    assert simulate.run(["--count", "2", "--interval", "0", "--seed", "1"]) == 0
+    assert posted == ["RP001-NB1", "RP001-NB2", "RP001-NODE1"] * 2

@@ -21,7 +21,8 @@ The full build spec is in [CLAUDE.md](CLAUDE.md).
 | 3 | Verification and anti-fraud: cross-checks, plausibility, IsolationForest, sensor trust; `flood`, `drought`, `sensor_fraud`, `offline` | done |
 | 4 | Policy engine, event hashing, event detail, payout (simulated transfer), integrity check | done |
 | 5 | `RainPool.sol` + Hardhat tests, deploy script, on-chain payouts from the API | done |
-| 6 to 9 | Frontend (+ Capacitor app), alerts, firmware, demo | to do |
+| 6 | Mobile-first React app (EN/Tamil), Demo page, Android app via Capacitor | done |
+| 7 to 9 | Alerts and recovery assistant, firmware, demo polish | to do |
 
 ## Run it (no hardware needed)
 
@@ -94,6 +95,39 @@ the backend's demo speed (default 60: one simulated minute per second).
 
 If you ran an earlier phase, delete `backend/rainpool.db` once: new columns
 were added and there are no migrations yet.
+
+## Frontend (web and Android app)
+
+Mobile-first React + Vite + TypeScript + Tailwind + Recharts in `frontend/`.
+English and Tamil, plain words, big touch targets, works offline-first for
+fonts (bundled). Design notes: [docs/frontend.md](docs/frontend.md).
+
+```bash
+cd frontend && npm install
+```
+
+Dev server (proxies `/api` to the backend; set `RAINPOOL_API` if it is not on 8000):
+
+```bash
+cd frontend && RAINPOOL_API=http://127.0.0.1:8000 npm run dev
+```
+
+Open http://localhost:5173 (use the browser's phone view). Start the simulator
+too; the **Demo** tab switches scenarios and the simulator follows.
+
+Android app (Capacitor): build with the backend address the phone can reach,
+then open in Android Studio and press Run.
+
+```bash
+cd frontend && VITE_API_URL=http://10.0.2.2:8000 npm run android:sync
+```
+
+```bash
+cd frontend && npm run android:open
+```
+
+`10.0.2.2` is the host machine from the Android emulator; on a real phone use
+your computer's Wi-Fi IP and start the API with `--host 0.0.0.0`.
 
 Tests (from `backend/`):
 

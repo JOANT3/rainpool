@@ -14,7 +14,7 @@ from sqlalchemy.engine import Engine
 
 from .config import Settings, load_settings
 from .db import init_db, make_engine
-from .routers import demo, events, farms, ingest, payouts, risk
+from .routers import demo, events, farms, ingest, payouts, policies, risk
 from .seed import seed
 from .services.chain import ChainClient
 from .services.monitor import run_all
@@ -60,7 +60,9 @@ def create_app(
     app.state.demo = {"name": "normal", "speed": 60.0}
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+        # Vite dev/preview, and the Capacitor Android app's WebView origins.
+        allow_origins=["http://localhost:5173", "http://127.0.0.1:5173", "http://localhost:4173",
+                       "http://localhost", "https://localhost", "capacitor://localhost"],
         allow_methods=["*"],
         allow_headers=["*"],
     )
@@ -84,6 +86,7 @@ def create_app(
     app.include_router(risk.router)
     app.include_router(events.router)
     app.include_router(payouts.router)
+    app.include_router(policies.router)
     app.include_router(demo.router)
     return app
 

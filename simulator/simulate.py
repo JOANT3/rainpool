@@ -262,7 +262,10 @@ def run(argv: list[str] | None = None) -> int:
                     for st, _, _ in nodes:
                         enter_scenario(st, scenario)
                     print(f"scenario switched to {name}")
-        for st, node_rng, farm_node in nodes:
+        # Neighbours first: the farm node's reading triggers the backend's cross-check,
+        # which must compare it with neighbour readings from the same tick (and, right
+        # after a scenario switch, the same scenario), not stale ones.
+        for st, node_rng, farm_node in sorted(nodes, key=lambda n: n[2]):
             reading = step(st, scenario, args.sample_interval, node_rng, int(time.time()), farm_node=farm_node)
             if reading is None:
                 if farm_node:

@@ -1,0 +1,112 @@
+@import "@fontsource/noto-sans/400.css";
+@import "@fontsource/noto-sans/600.css";
+@import "@fontsource/noto-sans/700.css";
+@import "@fontsource/noto-sans-tamil/400.css";
+@import "@fontsource/noto-sans-tamil/600.css";
+@import "@fontsource/noto-sans-tamil/700.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Semantic colour tokens (RGB triplets). All text pairs meet WCAG AA (4.5:1). */
+:root {
+  --bg: 244 248 241;
+  --surface: 255 255 255;
+  --ink: 15 31 20;
+  --muted: 71 85 105;
+  --line: 213 227 207;
+  --primary: 21 128 61;
+  --on-primary: 255 255 255;
+  --primary-soft: 220 252 231;
+  --accent: 161 98 7;
+  --on-accent: 255 255 255;
+  --safe: 21 128 61;
+  --safe-soft: 220 252 231;
+  --watch: 180 83 9;
+  --watch-soft: 254 243 199;
+  --danger: 185 28 28;
+  --danger-soft: 254 226 226;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: 14 23 18;
+    --surface: 22 35 27;
+    --ink: 236 245 238;
+    --muted: 167 184 172;
+    --line: 43 61 49;
+    --primary: 74 222 128;
+    --on-primary: 5 46 22;
+    --primary-soft: 20 83 45;
+    --accent: 234 179 8;
+    --on-accent: 28 25 23;
+    --safe: 74 222 128;
+    --safe-soft: 20 83 45;
+    --watch: 251 191 36;
+    --watch-soft: 69 26 3;
+    --danger: 248 113 113;
+    --danger-soft: 69 10 10;
+    color-scheme: dark;
+  }
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-bg text-ink font-sans text-base antialiased;
+    min-height: 100dvh;
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* Tamil script needs a little more line height than Latin. */
+  :lang(ta) body,
+  [lang="ta"] {
+    line-height: 1.75;
+  }
+  button,
+  a,
+  [role="button"] {
+    touch-action: manipulation;
+  }
+  :focus-visible {
+    outline: 3px solid rgb(var(--primary));
+    outline-offset: 2px;
+    border-radius: 0.5rem;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-card bg-surface shadow-card border border-line/60 p-4;
+  }
+  .btn {
+    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-4 font-semibold
+      transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer;
+  }
+  .btn-primary {
+    @apply btn bg-primary text-on-primary hover:bg-primary/90 active:bg-primary/80;
+  }
+  .btn-quiet {
+    @apply btn border border-line bg-surface text-ink hover:bg-primary-soft/60;
+  }
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
